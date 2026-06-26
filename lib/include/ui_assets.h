@@ -1,7 +1,7 @@
 /*
     ui_assets.h
-    naomisphere <parou.sia@tuta.io>
-    License: GNU General Public License v3.0 or later
+    Authored by: xitea <xitea@duck.com>
+    SPDX-License-Identifier: GPL-3.0-only
 */
 
 #ifndef ui_assets_h
