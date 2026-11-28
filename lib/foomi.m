@@ -21,7 +21,7 @@
 
 #define YELLOW "\033[0;33m"
 #define RESET "\033[0m"
-#define foo_log(fmt, ...) NSLog(@"\x1B[1;33mfoomi\x1B[0m: " fmt, ##__VA_ARGS__)
+#define foomi_log(fmt, ...) NSLog(@"\x1B[1;33mfoomi\x1B[0m: " fmt, ##__VA_ARGS__)
 
 /* some forward declarations for UI elements */
 void InitUIElements(void);
@@ -137,7 +137,7 @@ void import_config(void) {
             if ([fm fileExistsAtPath:destPath]) {
             NSString *backupPath = [destPath stringByAppendingString:@".backup"];
             [fm copyItemAtPath:destPath toPath:backupPath error:nil];
-            foo_log(@"backed up existing config to: %@", backupPath);
+            foomi_log(@"backed up existing config to: %@", backupPath);
             }
 
             NSError *error = nil;
@@ -145,13 +145,13 @@ void import_config(void) {
             [fm copyItemAtPath:importPath toPath:destPath error:&error];
             
             if (error) {
-            foo_log(@"import failed: %@", error);
+            foomi_log(@"import failed: %@", error);
             NSAlert *alert = [[NSAlert alloc] init];
             alert.messageText = @"Import Failed";
             alert.informativeText = error.localizedDescription;
             [alert runModal];
             } else {
-            foo_log(@"config imported from: %@", importPath);
+            foomi_log(@"config imported from: %@", importPath);
 
             LoadSettings();
             apply_theme();
@@ -198,13 +198,13 @@ void export_config(void) {
             [fm copyItemAtPath:sourcePath toPath:exportPath error:&error];
             
             if (error) {
-                foo_log(@"export failed: %@", error);
+                foomi_log(@"export failed: %@", error);
                 NSAlert *alert = [[NSAlert alloc] init];
                 alert.messageText = @"Export Failed";
                 alert.informativeText = error.localizedDescription;
                 [alert runModal];
             } else {
-                foo_log(@"config exported to: %@", exportPath);
+                foomi_log(@"config exported to: %@", exportPath);
                 NSAlert *alert = [[NSAlert alloc] init];
                 alert.messageText = @"Export Success";
                 alert.informativeText = [NSString stringWithFormat:@"Config saved to:\n%@", exportPath];
@@ -213,7 +213,7 @@ void export_config(void) {
             } else {
             save_config();
             [fm copyItemAtPath:sourcePath toPath:exportPath error:nil];
-            foo_log(@"config exported to: %@", exportPath);
+            foomi_log(@"config exported to: %@", exportPath);
             }
         }
         }
@@ -235,7 +235,7 @@ void load_custom_font(void) {
   CFErrorRef error = NULL;
   if (!CTFontManagerRegisterFontsForURL
   ((__bridge CFURLRef)fontURL,kCTFontManagerScopeProcess, &error)) {
-    foo_log(@"failed to register font: %@", error);
+    foomi_log(@"failed to register font: %@", error);
     return;
   }
 
@@ -250,7 +250,7 @@ void load_custom_font(void) {
     if (cfFontName) {
       NSString *fontName = (__bridge_transfer NSString *)cfFontName;
       currentFontName = fontName;
-      foo_log(@"loaded custom font: %@", fontName);
+      foomi_log(@"loaded custom font: %@", fontName);
     }
   }
 }
@@ -310,7 +310,7 @@ void update_derv_colors(void) {
     }
   }
 
-  foo_log(@"applied primary color scheme");
+  foomi_log(@"applied primary color scheme");
 }
 
 
@@ -988,7 +988,7 @@ void ApplyFontToView(NSView *view) {
                 save_config();
                 [[NSNotificationCenter defaultCenter]
                 postNotificationName:@"FontFileChanged" object:nil];
-                foo_log(@"loaded font: %@", customFontPath);
+                foomi_log(@"loaded font: %@", customFontPath);
             }
         }
     }];
@@ -1001,7 +1001,7 @@ void ApplyFontToView(NSView *view) {
   save_config();
   [[NSNotificationCenter defaultCenter] postNotificationName:@"FontFileChanged"
   object:nil];
-  foo_log(@"reset font to default");
+  foomi_log(@"reset font to default");
 }
 @end
 
@@ -1046,7 +1046,7 @@ static FontFileTarget *fontFileTarget = nil;
         apply_theme();
         save_config();
         [[SettingsWindowController sharedInstance] updateUI];
-        foo_log(@"loaded background image: %@", backgroundImagePath);
+        foomi_log(@"loaded background image: %@", backgroundImagePath);
     }
     }
 }];
@@ -1058,7 +1058,7 @@ static FontFileTarget *fontFileTarget = nil;
   apply_theme();
   save_config();
   [[SettingsWindowController sharedInstance] updateUI];
-  foo_log(@"reset background image");
+  foomi_log(@"reset background image");
 }
 @end
 
@@ -1140,7 +1140,7 @@ static SliderTarget *sliderTarget = nil;
     update_derv_colors();
     apply_theme();
     save_config();
-    foo_log(@"primary color changed!");
+    foomi_log(@"primary color changed!");
   }
 }
 @end
@@ -2030,9 +2030,9 @@ void BuildThemeMenu(void) {
       [mainMenu addItem:menuItem];
     }
 
-    foo_log(@"built mods menu");
+    foomi_log(@"built mods menu");
   } @catch (NSException *e) {
-    foo_log(@"menu error: %@", e);
+    foomi_log(@"menu error: %@", e);
   }
 }
 
@@ -2083,7 +2083,7 @@ void StartPeriodicTheming(void) {
 
 
 __attribute__((constructor)) static void initialize(void) {
-    foo_log(@"loaded!");
+    foomi_log(@"loaded!");
 
     InitUIElements();
 
@@ -2116,6 +2116,6 @@ __attribute__((constructor)) static void initialize(void) {
         BuildThemeMenu();
         StartPeriodicTheming();
         apply_theme();
-        foo_log(@"theme injected, no errors");
+        foomi_log(@"theme injected, no errors");
         });
 }
