@@ -1,5 +1,5 @@
-# libfootheme
-fb2k theming library for macOS
+# foomi
+foomi is a fb2k mod
 
 Provides the following:
 - Color theming
@@ -11,29 +11,29 @@ Provides the following:
     - Custom fonts, size, color
 
 For layouts, use fb2k's layout feature. \
-**libfootheme does not provide compatibility with .fth/.fcl files.**
+**foomi does not provide compatibility with .fth/.fcl files.**
 
 ```bash
-curl https://xi7ea.github.io/libfootheme/install.sh | sh
+curl https://xi7ea.github.io/foomi/install.sh | sh
 ```
 
-This script will fully install libfootheme (feel free to check the script beforehand)
+This script will fully install foomi (feel free to check the script beforehand)
 
 # Building
 - Build with ```make```, optionally providing ```FOOBAR_APP_PATH``` (default is /Applications/foobar2000.app)
 
-You can then run fb2k with libfootheme using ```make run``` or by permanently installing the library (see below)
+You can then run fb2k with foomi using ```make run``` or by permanently installing the library (see below)
 
-To interact with libfootheme, use the **Theme** menu bar item (if you don't see it, unfocus the fb2k window and then focus again, or press on any other menu bar item. It will now pop up)
+To interact with foomi, use the **Mods** menu bar item (if you don't see it, unfocus the fb2k window and then focus again, or press on any other menu bar item. It will now pop up)
 
 
 ## Installing
-To permanently install libfootheme, run ```make install```
+To permanently install foomi, run ```make install```
 
-This installs ```libfootheme.dylib``` to ```fb2k```/Contents/Frameworks and modifies the ```Info.plist``` to hook it on launch using ```DYLD_INSERT_LIBRARIES``` (this won't work if the executable is launched directly - in that case manually set ```DYLD_INSERT_LIBRARIES=path/to/libfootheme.dylib```)
+This installs ```foomi.dylib``` to ```fb2k```/Contents/Frameworks and modifies the ```Info.plist``` to hook it on launch using ```DYLD_INSERT_LIBRARIES``` (this won't work if the executable is launched directly - in that case manually set ```DYLD_INSERT_LIBRARIES=path/to/foomi.dylib```)
 
 ## Uninstalling
 ```make uninstall``` or:
 ```bash
-curl https://xi7ea.github.io/libfootheme/uninstall.sh | sh
+curl https://xi7ea.github.io/foomi/uninstall.sh | sh
 ```
