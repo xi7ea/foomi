@@ -50,7 +50,7 @@ void export_config(void);
 
 NSString *fb2kThemeConfigFile(void) {
     NSString *home = NSHomeDirectory();
-    NSString *folder = [home stringByAppendingPathComponent:@".config/foo"];
+    NSString *folder = [home stringByAppendingPathComponent:@".config/foomi"];
     if (![[NSFileManager defaultManager] fileExistsAtPath:folder]) {
         [[NSFileManager defaultManager] createDirectoryAtPath:folder
         withIntermediateDirectories:YES

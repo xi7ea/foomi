@@ -28,7 +28,7 @@ NSString* UIBackupPath(void) {
     static NSString *path = nil;
     if (!path) {
         NSString *home = NSHomeDirectory();
-        NSString *folder = [home stringByAppendingPathComponent:@".config/foo/backup"];
+        NSString *folder = [home stringByAppendingPathComponent:@".config/foomi/backup"];
         [[NSFileManager defaultManager] createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
         path = folder;
     }
