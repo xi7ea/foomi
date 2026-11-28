@@ -2030,7 +2030,7 @@ void BuildThemeMenu(void) {
       [mainMenu addItem:menuItem];
     }
 
-    foo_log(@"built Theme menu");
+    foo_log(@"built mods menu");
   } @catch (NSException *e) {
     foo_log(@"menu error: %@", e);
   }
