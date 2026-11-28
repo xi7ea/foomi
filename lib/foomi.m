@@ -21,7 +21,7 @@
 
 #define YELLOW "\033[0;33m"
 #define RESET "\033[0m"
-#define foo_log(fmt, ...) NSLog(@"\x1B[1;33mlibfootheme\x1B[0m: " fmt, ##__VA_ARGS__)
+#define foo_log(fmt, ...) NSLog(@"\x1B[1;33mfoomi\x1B[0m: " fmt, ##__VA_ARGS__)
 
 /* some forward declarations for UI elements */
 void InitUIElements(void);
@@ -1733,7 +1733,7 @@ static NSObject *exportTarget = nil;
   yPos += 20;
 
   NSTextField *libHeader = [[NSTextField alloc] initWithFrame:NSMakeRect(padding, yPos, 300, 24)];
-  libHeader.stringValue = @"libfootheme";
+  libHeader.stringValue = @"foomi";
   libHeader.font = [NSFont boldSystemFontOfSize:18];
   libHeader.bezeled = NO;
   libHeader.drawsBackground = NO;
