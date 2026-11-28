@@ -1,11 +1,11 @@
 /*
-    libfootheme.h
+    foomi.h
     Authored by: xitea <xitea@duck.com>
     SPDX-License-Identifier: GPL-3.0-only
 */
 
-#ifndef libfootheme_h
-#define libfootheme_h
+#ifndef foomi_h
+#define foomi_h
 
 #pragma clang diagnostic ignored "-Wunused-variable"
 

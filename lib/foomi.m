@@ -1,5 +1,5 @@
 /*
-    libfootheme.m
+    foomi.m
     Authored by: xitea <xitea@duck.com>
     SPDX-License-Identifier: GPL-3.0-only
 */
@@ -14,7 +14,7 @@
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
-#import "include/libfootheme.h"
+#import "include/foomi.h"
 // #import "include/classes.h"
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -1970,14 +1970,14 @@ void BuildThemeMenu(void) {
 
     NSMenu *themeMenu = nil;
     for (NSMenuItem *item in mainMenu.itemArray) {
-        if ([item.title isEqualToString:@"Theme"]) {
+        if ([item.title isEqualToString:@"Mods"]) {
             themeMenu = item.submenu;
         break;
       }
     }
 
     if (!themeMenu) {
-        themeMenu = [[NSMenu alloc] initWithTitle:@"Theme"];
+        themeMenu = [[NSMenu alloc] initWithTitle:@"Mods"];
     }
 
     static NSObject *menuTarget = nil;
@@ -2015,14 +2015,14 @@ void BuildThemeMenu(void) {
 
     BOOL found = NO;
     for (NSMenuItem *item in mainMenu.itemArray) {
-        if ([item.title isEqualToString:@"Theme"]) {
+        if ([item.title isEqualToString:@"Mods"]) {
             found = YES;
             break;
         }
     }
 
     if (!found) {
-      NSMenuItem *menuItem = [[NSMenuItem alloc] initWithTitle:@"Theme"
+      NSMenuItem *menuItem = [[NSMenuItem alloc] initWithTitle:@"Mods"
       action:nil
       keyEquivalent:@""];
 
