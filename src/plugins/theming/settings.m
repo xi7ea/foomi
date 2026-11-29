@@ -8,6 +8,7 @@
 
 #import "core/app.h"
 #import "core/log.h"
+#import "core/logo.h"
 #import "core/version.h"
 #import "lib/config.h"
 #import "lib/ui.h"
@@ -17,6 +18,26 @@
 static NSArray<NSString *> *SystemFontNames(void) {
     NSArray<NSString *> *families = [NSFontManager sharedFontManager].availableFontFamilies;
     return [families sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
+}
+
+static void FoomiApplyDisplayFontFamily(NSView *view, NSString *family) {
+    if (!view) return;
+
+    if ([view isKindOfClass:[NSTextField class]]) {
+        NSTextField *field = (NSTextField *)view;
+        if (!field.isEditable) {
+            CGFloat size = field.font.pointSize;
+            if (size <= 0) size = 13.0;
+            NSFont *font = [NSFont fontWithName:family size:size];
+            if (font) {
+                field.font = font;
+            }
+        }
+    }
+
+    for (NSView *sub in view.subviews) {
+        FoomiApplyDisplayFontFamily(sub, family);
+    }
 }
 
 @interface FoomiSettingsController () <NSWindowDelegate>
@@ -96,6 +117,14 @@ static NSArray<NSString *> *SystemFontNames(void) {
     [self updateUI];
 }
 
+- (void)applyCurrentFontFamily {
+    if (!_window) return;
+    FoomiTheme *theme = [FoomiTheme shared];
+    NSString *family = theme.fontName;
+    if (!family.length) family = @"Helvetica Neue";
+    FoomiApplyDisplayFontFamily(_window.contentView, family);
+}
+
 - (void)closeWindow:(id)sender {
     [_window close];
 }
@@ -131,53 +160,23 @@ static NSArray<NSString *> *SystemFontNames(void) {
     NSVisualEffectView *background = FoomiBackgroundView(frame);
     _window.contentView = background;
 
-    CGFloat headerHeight = 104.0;
-
-    FoomiFlippedView *header = [[FoomiFlippedView alloc]
-        initWithFrame:NSMakeRect(0, frame.size.height - headerHeight,
-                                 frame.size.width, headerHeight)];
-    header.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-
-    NSTextField *title = FoomiLabel(@"foomi", 26, NSFontWeightBold, [NSColor labelColor]);
-    title.frame = NSMakeRect(28, 40, 320, 34);
-    [header addSubview:title];
-
-    NSTextField *subtitle = FoomiLabel(@"Mods, appearance and behavior",
-                                       12, NSFontWeightRegular,
-                                       [NSColor secondaryLabelColor]);
-    subtitle.frame = NSMakeRect(29, 74, 420, 18);
-    [header addSubview:subtitle];
-
-    NSTextField *version = FoomiLabel([NSString stringWithFormat:@"v%s", FOOMI_VERSION],
-                                      11, NSFontWeightMedium,
-                                      [NSColor tertiaryLabelColor]);
-    version.alignment = NSTextAlignmentRight;
-    version.frame = NSMakeRect(frame.size.width - 28 - 160, 52, 160, 18);
-    version.autoresizingMask = NSViewMinXMargin;
-    [header addSubview:version];
-
-    NSBox *headerSeparator = FoomiSeparator();
-    headerSeparator.frame = NSMakeRect(0, headerHeight - 1, frame.size.width, 1);
-    headerSeparator.autoresizingMask = NSViewWidthSizable;
-    [header addSubview:headerSeparator];
-
-    [background addSubview:header];
 
     _scrollView = [[NSScrollView alloc]
-        initWithFrame:NSMakeRect(0, 0, frame.size.width,
-                                 frame.size.height - headerHeight)];
+        initWithFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height)];
     _scrollView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     _scrollView.drawsBackground = NO;
     _scrollView.borderType = NSNoBorder;
     _scrollView.hasVerticalScroller = YES;
     _scrollView.autohidesScrollers = YES;
     _scrollView.scrollerStyle = NSScrollerStyleOverlay;
+    // _scrollView.contentInsets = NSEdgeInsetsMake(40, 0, 0, 0);   // clear the traffic lights
     [background addSubview:_scrollView];
 
     FoomiFlippedView *content = [[FoomiFlippedView alloc]
         initWithFrame:NSMakeRect(0, 0, frame.size.width, 100)];
     content.autoresizingMask = NSViewWidthSizable;
     [self buildContentInView:content];
+    [self applyCurrentFontFamily];
 
     _scrollView.documentView = content;
 }
@@ -213,20 +212,14 @@ static NSArray<NSString *> *SystemFontNames(void) {
     valueText.frame = NSMakeRect(width - 20 - 100, y, 100, 18);
     [card addSubview:valueText];
 
-    NSSlider *sliderControl = [NSSlider sliderWithValue:value
-                                               minValue:min
-                                               maxValue:max
-                                                 target:self
-                                                 action:action];
-    sliderControl.frame = NSMakeRect(20, y + 24, width - 40, 20);
-    sliderControl.continuous = YES;
-    FoomiStyleSlider(sliderControl);
+    NSSlider *sliderControl = FoomiSliderWithValue(value, min, max, self, action);
+    sliderControl.frame = NSMakeRect(20, y + 22, width - 40, 20);
     [card addSubview:sliderControl];
 
     if (valueLabel) *valueLabel = valueText;
     if (slider) *slider = sliderControl;
 
-    return y + 50;
+    return y + 72;
 }
 
 - (CGFloat)addColorRowToCard:(FoomiCardView *)card
@@ -245,18 +238,41 @@ static NSArray<NSString *> *SystemFontNames(void) {
     [card addSubview:colorWell];
 
     NSButton *reset = FoomiButton(resetTitle, self, resetAction);
-    reset.frame = NSMakeRect(234, y - 2, 110, 30);
+    reset.frame = NSMakeRect(234, y - 7, 110, 40);
     [card addSubview:reset];
 
     if (well) *well = colorWell;
-    return y + 38;
+    return y + 44;
 }
 
 - (void)buildContentInView:(NSView *)content {
-    CGFloat y = 4.0;
+   CGFloat y = 35.0;
+
+CGFloat logoSize = 72.0;
+CGFloat contentWidth = content.frame.size.width;
+
+NSImageView *logoView = [[NSImageView alloc] initWithFrame:
+    NSMakeRect((contentWidth - logoSize) / 2.0, y, logoSize, logoSize)];
+logoView.image = FoomiLogoImage();
+logoView.imageScaling = NSImageScaleAxesIndependently;   // fills layer → all corners round
+logoView.wantsLayer = YES;
+logoView.layer.cornerRadius = 16.0;
+logoView.layer.masksToBounds = YES;
+logoView.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin;
+[content addSubview:logoView];
+y += logoSize + 10;
+
+NSTextField *title = FoomiLabel(@"foomi", 20, NSFontWeightSemibold,
+                                [NSColor labelColor]);
+title.alignment = NSTextAlignmentCenter;
+title.frame = NSMakeRect(0, y, contentWidth, 26);
+title.autoresizingMask = NSViewWidthSizable;
+[content addSubview:title];
+y += 36;
+
 
     /* appearance */
-    FoomiCardView *card = [self addCardToView:content y:&y height:250];
+    FoomiCardView *card = [self addCardToView:content y:&y height:290];
 
     NSTextField *appearanceTitle = FoomiSectionLabel(@"Appearance");
     appearanceTitle.frame = NSMakeRect(20, 14, 300, 14);
@@ -291,7 +307,7 @@ static NSArray<NSString *> *SystemFontNames(void) {
                              action:@selector(sectionTransparencyChanged:)];
 
     /* colors */
-    card = [self addCardToView:content y:&y height:160];
+    card = [self addCardToView:content y:&y height:210];
 
     NSTextField *colorsTitle = FoomiSectionLabel(@"Colors");
     colorsTitle.frame = NSMakeRect(20, 14, 300, 14);
@@ -325,11 +341,11 @@ static NSArray<NSString *> *SystemFontNames(void) {
     [card addSubview:_bgFileLabel];
 
     NSButton *chooseImage = FoomiButton(@"Choose Image…", self, @selector(chooseBackgroundImage:));
-    chooseImage.frame = NSMakeRect(20, 66, 140, 30);
+    chooseImage.frame = NSMakeRect(20, 61, 140, 40);
     [card addSubview:chooseImage];
 
     NSButton *removeImage = FoomiButton(@"Remove", self, @selector(resetBackgroundImage:));
-    removeImage.frame = NSMakeRect(172, 66, 100, 30);
+    removeImage.frame = NSMakeRect(172, 61, 100, 40);
     [card addSubview:removeImage];
 
     [self addSliderRowToCard:card y:106 title:@"Image opacity"
@@ -351,11 +367,11 @@ static NSArray<NSString *> *SystemFontNames(void) {
     [card addSubview:_fontFileLabel];
 
     NSButton *loadFont = FoomiButton(@"Load Font File…", self, @selector(chooseFontFile:));
-    loadFont.frame = NSMakeRect(20, 66, 140, 30);
+    loadFont.frame = NSMakeRect(20, 61, 140, 40);
     [card addSubview:loadFont];
 
     NSButton *resetFont = FoomiButton(@"Reset Font", self, @selector(resetFontFile:));
-    resetFont.frame = NSMakeRect(172, 66, 110, 30);
+    resetFont.frame = NSMakeRect(172, 61, 110, 40);
     [card addSubview:resetFont];
 
     NSTextField *familyLabel = FoomiLabel(@"Family", 13, NSFontWeightRegular, [NSColor labelColor]);
@@ -383,19 +399,19 @@ static NSArray<NSString *> *SystemFontNames(void) {
     [card addSubview:configTitle];
 
     NSButton *importButton = FoomiButton(@"Import Config…", self, @selector(importConfig:));
-    importButton.frame = NSMakeRect(20, 42, 140, 30);
+    importButton.frame = NSMakeRect(20, 37, 140, 40);
     [card addSubview:importButton];
 
     NSButton *exportButton = FoomiButton(@"Export Config…", self, @selector(exportConfig:));
-    exportButton.frame = NSMakeRect(172, 42, 140, 30);
+    exportButton.frame = NSMakeRect(172, 37, 140, 40);
     [card addSubview:exportButton];
 
     NSButton *reloadAppButton = FoomiButton(@"Reload App", self, @selector(reloadApp:));
-    reloadAppButton.frame = NSMakeRect(324, 42, 140, 30);
+    reloadAppButton.frame = NSMakeRect(324, 37, 140, 40);
     [card addSubview:reloadAppButton];
 
     NSTextField *configNote = FoomiLabel(
-        @"Stored at ~/.config/foomi/theme.conf · Reload App restarts foobar2000",
+        @"config file: ~/.config/foomi/theme.conf",
         11, NSFontWeightRegular, [NSColor tertiaryLabelColor]);
     configNote.frame = NSMakeRect(20, 86, card.frame.size.width - 40, 16);
     [card addSubview:configNote];
@@ -460,6 +476,8 @@ static NSArray<NSString *> *SystemFontNames(void) {
         NSInteger index = [_fontDropdown indexOfItemWithTitle:theme.fontName];
         if (index != -1) [_fontDropdown selectItemAtIndex:index];
     }
+    
+    [self applyCurrentFontFamily];
 }
 
 #pragma mark - actions

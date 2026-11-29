@@ -24,6 +24,8 @@ NSTextField *FoomiSectionLabel(NSString *text);
 NSTextField *FoomiValueLabel(void);
 
 NSButton *FoomiButton(NSString *title, id target, SEL action);
+NSSlider *FoomiSliderWithValue(double value, double min, double max,
+                               id target, SEL action);
 NSBox *FoomiSeparator(void);
 void FoomiStyleSlider(NSSlider *slider);
 

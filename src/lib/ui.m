@@ -5,6 +5,154 @@
  */
 
 #import "lib/ui.h"
+#import "plugins/theming/theme.h"
+
+#pragma mark - private flat controls
+
+@interface FoomiFlatButton : NSButton
+@property (nonatomic, assign) CGFloat cornerRadius;
+@end
+
+@implementation FoomiFlatButton {
+    BOOL _hovered;
+    BOOL _pressed;
+}
+
+- (BOOL)isFlipped { return YES; }
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    for (NSTrackingArea *area in self.trackingAreas) {
+        [self removeTrackingArea:area];
+    }
+    NSTrackingAreaOptions opts = NSTrackingMouseEnteredAndExited |
+                                 NSTrackingActiveInKeyWindow |
+                                 NSTrackingInVisibleRect;
+    NSTrackingArea *area = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                        options:opts
+                                                          owner:self
+                                                       userInfo:nil];
+    [self addTrackingArea:area];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    _hovered = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    _hovered = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    _pressed = YES;
+    [self setNeedsDisplay:YES];
+    [super mouseDown:event];
+    _pressed = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    NSColor *fill;
+    if (_pressed) {
+        fill = [NSColor colorWithWhite:1.0 alpha:0.22];
+    } else if (_hovered) {
+        fill = [NSColor colorWithWhite:1.0 alpha:0.14];
+    } else {
+        fill = [NSColor colorWithWhite:1.0 alpha:0.08];
+    }
+
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:self.bounds
+                                                         xRadius:self.cornerRadius
+                                                         yRadius:self.cornerRadius];
+    [fill setFill];
+    [path fill];
+
+    NSDictionary *attrs = @{
+        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightMedium],
+        NSForegroundColorAttributeName: [NSColor labelColor],
+    };
+    NSSize textSize = [self.title sizeWithAttributes:attrs];
+    NSPoint origin = NSMakePoint((self.bounds.size.width - textSize.width) / 2.0,
+                                 (self.bounds.size.height - textSize.height) / 2.0);
+    [self.title drawAtPoint:origin withAttributes:attrs];
+}
+
+@end
+
+@interface FoomiFlatSlider : NSSlider
+@property (nonatomic, assign) CGFloat trackHeight;
+@property (nonatomic, assign) CGFloat fillInset;
+@property (nonatomic, assign) CGFloat knobSize;
+@end
+
+@implementation FoomiFlatSlider
+
+- (BOOL)isFlipped { return YES; }
+
+- (void)setValueFromPoint:(NSPoint)p {
+    CGFloat knob = self.knobSize;
+    CGFloat trackW = self.bounds.size.width;
+    CGFloat usable = MAX(trackW - knob, 1.0);
+    CGFloat x = p.x - knob / 2.0;
+    if (x < 0) x = 0;
+    if (x > usable) x = usable;
+    double t = (double)(x / usable);
+    self.doubleValue = self.minValue + t * (self.maxValue - self.minValue);
+    [self sendAction:self.action to:self.target];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    [self setValueFromPoint:p];
+    while (YES) {
+        NSEvent *next = [self.window nextEventMatchingMask:
+            NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp];
+        NSPoint q = [self convertPoint:next.locationInWindow fromView:nil];
+        if (next.type == NSEventTypeLeftMouseUp) {
+            [self setValueFromPoint:q];
+            break;
+        }
+        [self setValueFromPoint:q];
+    }
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    CGFloat w = self.bounds.size.width;
+    CGFloat h = self.bounds.size.height;
+    CGFloat trackH = self.trackHeight;
+    CGFloat fillIn = self.fillInset;
+    CGFloat knob = self.knobSize;
+
+    CGFloat trackY = (h - trackH) / 2.0;
+
+    NSRect trackRect = NSMakeRect(0, trackY, w, trackH);
+    [[NSColor colorWithWhite:1.0 alpha:0.10] setFill];
+    NSRectFill(trackRect);
+
+    double range = self.maxValue - self.minValue;
+    double t = range > 0 ? (self.doubleValue - self.minValue) / range : 0;
+    CGFloat usable = MAX(w - knob, 1.0);
+    CGFloat knobX = t * usable;
+
+    NSRect fillRect = NSMakeRect(0, trackY + fillIn, knobX + knob / 2.0,
+                                 trackH - fillIn * 2.0);
+    NSColor *primary = [FoomiTheme shared].resolvedPrimaryColor
+        ?: [NSColor colorWithCalibratedRed:0.12 green:0.12 blue:0.12 alpha:1.0];
+    [primary setFill];
+    NSRectFill(fillRect);
+
+    CGFloat knobY = (h - knob) / 2.0;
+    NSRect knobRect = NSMakeRect(knobX, knobY, knob, knob);
+    [[NSColor whiteColor] setFill];
+    NSRectFill(knobRect);
+}
+
+@end
+
+#pragma mark - views
 
 @implementation FoomiFlippedView
 
@@ -39,6 +187,8 @@ NSVisualEffectView *FoomiBackgroundView(NSRect frame) {
     return view;
 }
 
+#pragma mark - labels
+
 NSTextField *FoomiLabel(NSString *text, CGFloat size, NSFontWeight weight, NSColor *color) {
     NSTextField *label = [NSTextField labelWithString:text ?: @""];
     label.font = [NSFont systemFontOfSize:size weight:weight];
@@ -69,11 +219,31 @@ NSTextField *FoomiValueLabel(void) {
     return label;
 }
 
+#pragma mark - constructors
+
 NSButton *FoomiButton(NSString *title, id target, SEL action) {
-    NSButton *button = [NSButton buttonWithTitle:title target:target action:action];
-    button.bezelStyle = NSBezelStyleRounded;
-    button.controlSize = NSControlSizeRegular;
+    FoomiFlatButton *button = [[FoomiFlatButton alloc] initWithFrame:NSZeroRect];
+    button.title = title ?: @"";
+    button.target = target;
+    button.action = action;
+    button.bordered = NO;
+    button.cornerRadius = 7.0;
     return button;
+}
+
+NSSlider *FoomiSliderWithValue(double value, double min, double max,
+                               id target, SEL action) {
+    FoomiFlatSlider *slider = [[FoomiFlatSlider alloc] initWithFrame:NSZeroRect];
+    slider.minValue = min;
+    slider.maxValue = max;
+    slider.doubleValue = value;
+    slider.target = target;
+    slider.action = action;
+    slider.continuous = YES;
+    slider.trackHeight = 16.0;
+    slider.fillInset = 2.0;
+    slider.knobSize = 24.0;
+    return slider;
 }
 
 NSBox *FoomiSeparator(void) {
@@ -83,6 +253,10 @@ NSBox *FoomiSeparator(void) {
 }
 
 void FoomiStyleSlider(NSSlider *slider) {
-    slider.controlSize = NSControlSizeSmall;
-    slider.trackFillColor = [NSColor controlAccentColor];
+    if ([slider isKindOfClass:[FoomiFlatSlider class]]) {
+        FoomiFlatSlider *flat = (FoomiFlatSlider *)slider;
+        flat.trackHeight = 8.0;
+        flat.fillInset = 2.0;
+        flat.knobSize = 12.0;
+    }
 }
