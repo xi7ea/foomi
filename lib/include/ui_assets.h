@@ -1,8 +1,8 @@
 /*
-    ui_assets.h
-    Authored by: xitea <xitea@duck.com>
-    SPDX-License-Identifier: GPL-3.0-only
-*/
+ * foomi, a modification for foobar2000 aiming for customization and control
+ * Copyright (c) 2026 xitea <xitea@duck.com>
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
 
 #ifndef ui_assets_h
 #define ui_assets_h

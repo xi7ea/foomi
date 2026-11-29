@@ -1,14 +1,8 @@
 /*
-    foomi.m
-    Authored by: xitea <xitea@duck.com>
-    SPDX-License-Identifier: GPL-3.0-only
-*/
-
-/*
-    --------------------------------------------------
-    version date: June 20, 2026
-    --------------------------------------------------
-*/
+ * foomi, a modification for foobar2000 aiming for customization and control
+ * Copyright (c) 2026 xitea <xitea@duck.com>
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
 
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
