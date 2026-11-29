@@ -1,7 +1,12 @@
-# foomi
-foomi is a fb2k mod
+<h1 align="left">
+  <img src="https://github.com/user-attachments/assets/ade39272-fa4d-4e93-8c88-a61c4aa16867" width="78" height="84" alt="foomi"><br>
+  foomi
+</h1>
+
+foomi is a fb2k mod (and mod loader)
 
 Provides the following:
+- A standalone "plugin" system
 - Color theming
 - UI asset changing
     - Changing play, forward, pause, etc. button assets
