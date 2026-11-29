@@ -11,25 +11,22 @@
 #import "core/log.h"
 
 void FoomiReloadApplication(void) {
-    NSString *bundlePath = [NSBundle mainBundle].bundlePath;
-    if (!bundlePath.length) return;
+    NSString *execPath = [NSBundle mainBundle].executablePath;
+    if (!execPath.length) {
+        execPath = [[NSProcessInfo processInfo] arguments].firstObject;
+    }
 
-    foomi_log(@"reloading foobar2000");
-
-    NSTask *task = [[NSTask alloc] init];
-    task.launchPath = @"/usr/bin/open";
-    task.arguments = @[ @"-n", bundlePath ];
-
-    @try {
-        [task launch];
-    } @catch (NSException *exception) {
-        foomi_log(@"reload failed: %@", exception);
+    foomi_log(@"reload: exec = %@", execPath ?: @"(nil)");
+    if (!execPath.length) {
+        foomi_log(@"reload aborted: no exec path");
         return;
     }
 
-    /* give the new instance a moment to come up before this one goes away */
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        [NSApp terminate:nil];
-    });
+    foomi_log(@"reloading foobar2000");
+    const char *cPath = [execPath fileSystemRepresentation];
+    char *const argv[] = { (char *)cPath, NULL };
+    execv(cPath, argv);
+
+    /* only reached if execv fails */
+    foomi_log(@"execv failed: %s", strerror(errno));
 }
