@@ -260,14 +260,6 @@ void FoomiBuildModsMenu(void) {
         about.representedObject = @"foomi";
         [modsMenu addItem:about];
 
-        NSMenuItem *version = [[NSMenuItem alloc]
-            initWithTitle:[NSString stringWithFormat:@"foomi %s", FOOMI_VERSION]
-                   action:nil
-            keyEquivalent:@""];
-        version.enabled = NO;
-        version.representedObject = @"foomi";
-        [modsMenu addItem:version];
-
         if (!modsItem) {
             NSMenuItem *newItem = [[NSMenuItem alloc] initWithTitle:@"Mods"
                                                             action:nil
