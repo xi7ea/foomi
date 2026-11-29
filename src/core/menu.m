@@ -88,15 +88,38 @@ static NSAttributedString *SectionTitle(NSString *title) {
 @implementation FoomiMenuTarget
 
 - (void)showAbout:(id)sender {
+    /* ah yes, NSAlert. the little ancient child */
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = @FOOMI_DISPLAY_NAME;
-    alert.informativeText = [NSString stringWithFormat:
-        @"A mod for foobar2000 built around customization and control.\n\n"
-         "Version %s",
-        FOOMI_VERSION];
+    
+    NSString *urlString = @"https://github.com/xi7ea/foomi";
+    NSString *fullText = [NSString stringWithFormat:
+        @"A mod for fb2k aiming for customization and control ♡\n\n"
+         "%@\n"
+         "v%s",
+        urlString, FOOMI_VERSION];
+    
+    NSMutableAttributedString *attributedText = [[NSMutableAttributedString alloc] initWithString:fullText];
+    NSRange linkRange = [fullText rangeOfString:urlString];
+    [attributedText addAttribute:NSLinkAttributeName value:urlString range:linkRange];
+
+    NSRange fullRange = NSMakeRange(0, fullText.length);
+    [attributedText addAttribute:NSFontAttributeName value:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]] range:fullRange];
+    [attributedText addAttribute:NSForegroundColorAttributeName value:[NSColor labelColor] range:fullRange];
+
+    NSTextView *textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 290, 65)];
+    textView.editable = NO;
+    textView.drawsBackground = NO;
+    textView.selectable = YES;
+    textView.textContainer.lineFragmentPadding = 0;
+    [textView.textStorage setAttributedString:attributedText];
+
+    alert.accessoryView = textView;
+    
     [alert addButtonWithTitle:@"Close"];
     [alert runModal];
 }
+
 
 - (void)reloadMods:(id)sender {
     FoomiReloadPlugins();
