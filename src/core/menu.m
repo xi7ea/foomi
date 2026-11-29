@@ -10,6 +10,7 @@
 
 #import "core/app.h"
 #import "core/log.h"
+#import "core/logo.h"
 #import "core/plugin.h"
 #import "core/version.h"
 
@@ -79,6 +80,131 @@ static NSAttributedString *SectionTitle(NSString *title) {
                                            attributes:attributes];
 }
 
+@interface FoomiAboutWindowController : NSObject <NSWindowDelegate>
+@property (nonatomic, strong) NSPanel *panel;
++ (void)show;
+@end
+
+@implementation FoomiAboutWindowController
+
++ (instancetype)shared {
+    static FoomiAboutWindowController *shared = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ shared = [[FoomiAboutWindowController alloc] init]; });
+    return shared;
+}
+
++ (void)show {
+    [[self shared] present];
+}
+
+- (void)present {
+    if (self.panel) {
+        [self.panel makeKeyAndOrderFront:nil];
+        return;
+    }
+
+    NSRect frame = NSMakeRect(0, 0, 320, 260);
+    NSPanel *panel = [[NSPanel alloc]
+        initWithContentRect:frame
+                  styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable)
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+    panel.title = @"About foomi";
+    panel.delegate = self;
+    panel.releasedWhenClosed = NO;
+    panel.movableByWindowBackground = YES;
+    self.panel = panel;
+
+    NSView *content = panel.contentView;
+
+    NSStackView *stack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeCenterX;
+    stack.spacing = 8;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [content addSubview:stack];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:20],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:content.leadingAnchor constant:20],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:content.trailingAnchor constant:-20],
+    ]];
+
+    /* logo */
+    NSImage *logo = FoomiLogoImage();
+    if (logo) {
+        NSImageView *imageView = [[NSImageView alloc] initWithFrame:NSZeroRect];
+        imageView.image = logo;
+        imageView.imageScaling = NSImageScaleProportionallyUpOrDown;
+        imageView.translatesAutoresizingMaskIntoConstraints = NO;
+        [imageView.widthAnchor constraintEqualToConstant:78].active = YES;
+        [imageView.heightAnchor constraintEqualToConstant:84].active = YES;
+        [stack addArrangedSubview:imageView];
+    }
+
+    /* title */
+    NSTextField *title = [NSTextField labelWithString:@FOOMI_DISPLAY_NAME];
+    title.font = [NSFont boldSystemFontOfSize:18];
+    title.alignment = NSTextAlignmentCenter;
+    [stack addArrangedSubview:title];
+
+    /* tagline */
+    NSTextField *tagline = [NSTextField labelWithString:
+        @"A mod for fb2k aiming for customization and control ♡"];
+    tagline.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    tagline.textColor = [NSColor secondaryLabelColor];
+    tagline.alignment = NSTextAlignmentCenter;
+    [stack addArrangedSubview:tagline];
+
+    /* link */
+    NSString *urlString = @"https://github.com/xi7ea/foomi";
+    NSButton *link = [NSButton buttonWithTitle:urlString target:self action:@selector(openRepo:)];
+    link.bordered = NO;
+    link.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    link.contentTintColor = [NSColor linkColor];
+    [stack addArrangedSubview:link];
+
+    /* version */
+    NSString *versionText = [NSString stringWithFormat:@"v%s", FOOMI_VERSION];
+    NSTextField *version = [NSTextField labelWithString:versionText];
+    version.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    version.textColor = [NSColor secondaryLabelColor];
+    version.alignment = NSTextAlignmentCenter;
+    [stack addArrangedSubview:version];
+
+    /* close button */
+    NSButton *close = [NSButton buttonWithTitle:@"Close" target:self action:@selector(close:)];
+    close.keyEquivalent = @"\r";
+    close.bezelStyle = NSBezelStyleRounded;
+    close.translatesAutoresizingMaskIntoConstraints = NO;
+    [content addSubview:close];
+    [NSLayoutConstraint activateConstraints:@[
+        [close.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [close.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
+    ]];
+
+    [panel center];
+    [panel makeKeyAndOrderFront:nil];
+}
+
+- (void)openRepo:(id)sender {
+    [[NSWorkspace sharedWorkspace] openURL:
+        [NSURL URLWithString:@"https://github.com/xi7ea/foomi"]];
+}
+
+- (void)close:(id)sender {
+    [self.panel close];
+    self.panel = nil;
+}
+
+- (void)windowWillClose:(NSNotification *)notification {
+    self.panel = nil;
+}
+
+@end
+
 @interface FoomiMenuTarget : NSObject
 - (void)showAbout:(id)sender;
 - (void)reloadMods:(id)sender;
@@ -88,36 +214,7 @@ static NSAttributedString *SectionTitle(NSString *title) {
 @implementation FoomiMenuTarget
 
 - (void)showAbout:(id)sender {
-    /* ah yes, NSAlert. the little ancient child */
-    NSAlert *alert = [[NSAlert alloc] init];
-    alert.messageText = @FOOMI_DISPLAY_NAME;
-    
-    NSString *urlString = @"https://github.com/xi7ea/foomi";
-    NSString *fullText = [NSString stringWithFormat:
-        @"A mod for fb2k aiming for customization and control ♡\n\n"
-         "%@\n"
-         "v%s",
-        urlString, FOOMI_VERSION];
-    
-    NSMutableAttributedString *attributedText = [[NSMutableAttributedString alloc] initWithString:fullText];
-    NSRange linkRange = [fullText rangeOfString:urlString];
-    [attributedText addAttribute:NSLinkAttributeName value:urlString range:linkRange];
-
-    NSRange fullRange = NSMakeRange(0, fullText.length);
-    [attributedText addAttribute:NSFontAttributeName value:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]] range:fullRange];
-    [attributedText addAttribute:NSForegroundColorAttributeName value:[NSColor labelColor] range:fullRange];
-
-    NSTextView *textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 290, 65)];
-    textView.editable = NO;
-    textView.drawsBackground = NO;
-    textView.selectable = YES;
-    textView.textContainer.lineFragmentPadding = 0;
-    [textView.textStorage setAttributedString:attributedText];
-
-    alert.accessoryView = textView;
-    
-    [alert addButtonWithTitle:@"Close"];
-    [alert runModal];
+    [FoomiAboutWindowController show];
 }
 
 
