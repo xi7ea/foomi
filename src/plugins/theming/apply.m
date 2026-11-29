@@ -37,10 +37,59 @@ static NSView *FindPlaylistView(NSView *view) {
     return nil;
 }
 
+static NSColor *BackgroundForScrollView(NSScrollView *scrollView) {
+    NSView *documentView = scrollView.documentView;
+    if ([documentView isKindOfClass:[NSTableView class]]) {
+        NSString *autosaveName = [(NSTableView *)documentView autosaveName];
+        if ([autosaveName isEqualToString:@"console.tableview"]) {
+            return Theme().backgroundColor;
+        }
+    }
+    return Theme().resolvedPlaylistBackgroundColor;
+}
+
+static void StyleScrollView(NSScrollView *scrollView) {
+    if (!scrollView) return;
+
+    NSColor *background = BackgroundForScrollView(scrollView);
+    scrollView.drawsBackground = NO;
+    scrollView.backgroundColor = background;
+
+    for (NSView *subview in [scrollView.subviews copy]) {
+        NSString *className = NSStringFromClass([subview class]);
+
+        if ([subview isKindOfClass:[NSClipView class]]) {
+            NSClipView *clipView = (NSClipView *)subview;
+            clipView.drawsBackground = NO;
+            clipView.backgroundColor = background;
+            [clipView setNeedsDisplay:YES];
+            continue;
+        }
+
+        if (![className isEqualToString:@"_NSScrollViewContentBackgroundView"]) continue;
+
+        /* fb2k's content background is a light vibrancy material; foomi owns it */
+        subview.hidden = YES;
+        if ([subview respondsToSelector:@selector(setBackgroundColor:)]) {
+            [(id)subview performSelector:@selector(setBackgroundColor:) withObject:background];
+        }
+
+        for (NSView *inner in [subview.subviews copy]) {
+            if ([inner isKindOfClass:NSClassFromString(@"NSVisualEffectView")]) {
+                inner.hidden = YES;
+            }
+        }
+    }
+}
+
 static void StyleListsAndScrollViewsInView(NSView *view) {
     if (!view) return;
 
     NSString *className = NSStringFromClass([view class]);
+    if ([view isKindOfClass:[NSScrollView class]]) {
+        StyleScrollView((NSScrollView *)view);
+    }
+
     if ([className isEqualToString:@"fooOutlineView"] ||
         [className isEqualToString:@"FB2KTableViewEx"] ||
         [view isKindOfClass:[NSTableView class]] ||
@@ -49,12 +98,26 @@ static void StyleListsAndScrollViewsInView(NSView *view) {
         [view isKindOfClass:NSClassFromString(@"FB2KTableViewEx")]) {
 
         NSColor *background = Theme().resolvedPlaylistBackgroundColor;
+        if ([view isKindOfClass:[NSTableView class]] &&
+            [[(NSTableView *)view autosaveName] isEqualToString:@"console.tableview"]) {
+            background = Theme().backgroundColor;
+        }
 
+        if ([view respondsToSelector:@selector(setUsesAlternatingRowBackgroundColors:)]) {
+            [(id)view performSelector:@selector(setUsesAlternatingRowBackgroundColors:)
+                           withObject:@NO];
+        }
         if ([view respondsToSelector:@selector(setBackgroundColor:)]) {
             [view performSelector:@selector(setBackgroundColor:) withObject:background];
         }
         if ([view respondsToSelector:@selector(setNeedsDisplay:)]) {
             [view performSelector:@selector(setNeedsDisplay:) withObject:@YES];
+        }
+
+        for (NSView *row in [view.subviews copy]) {
+            if ([row respondsToSelector:@selector(setBackgroundColor:)]) {
+                [row performSelector:@selector(setBackgroundColor:) withObject:background];
+            }
         }
 
         NSView *parent = view.superview;
@@ -115,31 +178,77 @@ static NSImage *LoadBackgroundImage(void) {
     if (!theme.useBackgroundImage || !theme.backgroundImagePath) return nil;
     if (![[NSFileManager defaultManager] fileExistsAtPath:theme.backgroundImagePath]) return nil;
 
+    static NSImage *cachedImage = nil;
+    static NSString *cachedPath = nil;
+    if (cachedImage && cachedPath && [cachedPath isEqualToString:theme.backgroundImagePath]) {
+        return cachedImage;
+    }
+
     NSImage *image = [[NSImage alloc] initWithContentsOfFile:theme.backgroundImagePath];
     if (!image) return nil;
 
     NSSize maxSize = NSMakeSize(1024, 1024);
-    if (image.size.width <= maxSize.width && image.size.height <= maxSize.height) {
-        return image;
+    if (image.size.width > maxSize.width || image.size.height > maxSize.height) {
+        NSImage *resized = [[NSImage alloc] initWithSize:maxSize];
+        [resized lockFocus];
+        [image drawInRect:NSMakeRect(0, 0, maxSize.width, maxSize.height)
+                 fromRect:NSZeroRect
+                operation:NSCompositingOperationCopy
+                 fraction:1.0];
+        [resized unlockFocus];
+        image = resized;
     }
 
-    NSImage *resized = [[NSImage alloc] initWithSize:maxSize];
-    [resized lockFocus];
-    [image drawInRect:NSMakeRect(0, 0, maxSize.width, maxSize.height)
-             fromRect:NSZeroRect
-            operation:NSCompositingOperationCopy
-             fraction:1.0];
-    [resized unlockFocus];
-    return resized;
+    cachedImage = image;
+    cachedPath = theme.backgroundImagePath;
+    return cachedImage;
+}
+
+static void RemoveBackgroundImageLayerFromView(NSView *view) {
+    if (!view || !view.layer) return;
+
+    NSMutableArray *toRemove = [NSMutableArray array];
+    for (CALayer *sublayer in view.layer.sublayers) {
+        if ([sublayer.name isEqualToString:@"foobarBackgroundImage"]) {
+            [toRemove addObject:sublayer];
+        }
+    }
+    for (CALayer *layer in toRemove) {
+        [layer removeFromSuperlayer];
+    }
 }
 
 static void ApplyBackgroundImageToView(NSView *view) {
-    if (!view || !Theme().useBackgroundImage) return;
+    if (!view) return;
+
+    if (!Theme().useBackgroundImage) {
+        RemoveBackgroundImageLayerFromView(view);
+        return;
+    }
 
     NSImage *image = LoadBackgroundImage();
-    if (!image) return;
+    if (!image) {
+        RemoveBackgroundImageLayerFromView(view);
+        return;
+    }
 
     view.wantsLayer = YES;
+
+    CALayer *existing = nil;
+    for (CALayer *sublayer in view.layer.sublayers) {
+        if ([sublayer.name isEqualToString:@"foobarBackgroundImage"]) {
+            existing = sublayer;
+            break;
+        }
+    }
+
+    if (existing && existing.contents == (id)image) {
+        existing.frame = view.bounds;
+        existing.opacity = Theme().backgroundImageOpacity;
+        return;
+    }
+
+    if (existing) [existing removeFromSuperlayer];
 
     CALayer *imageLayer = [CALayer layer];
     imageLayer.frame = view.bounds;
@@ -147,25 +256,27 @@ static void ApplyBackgroundImageToView(NSView *view) {
     imageLayer.contentsGravity = kCAGravityResizeAspectFill;
     imageLayer.opacity = Theme().backgroundImageOpacity;
     imageLayer.autoresizingMask = kCALayerWidthSizable | kCALayerHeightSizable;
+    imageLayer.name = @"foobarBackgroundImage";
 
-    NSMutableArray *toRemove = [NSMutableArray array];
-    for (CALayer *sublayer in view.layer.sublayers) {
-        if (sublayer.name && [sublayer.name isEqualToString:@"foobarBackgroundImage"]) {
-            [toRemove addObject:sublayer];
+    /*
+     * Keep the image above foomi's blur layer. Behind-window blur does not
+     * include in-window layers, so a layer below the blur would be hidden.
+     */
+    NSUInteger index = 0;
+    NSArray<CALayer *> *sublayers = view.layer.sublayers ?: @[];
+    for (NSUInteger i = 0; i < sublayers.count; i++) {
+        if ([sublayers[i].name isEqualToString:@"foomiBlurLayer"]) {
+            index = i + 1;
+            break;
         }
     }
-    for (CALayer *layer in toRemove) {
-        [layer removeFromSuperlayer];
-    }
+    if (index > sublayers.count) index = sublayers.count;
 
-    imageLayer.name = @"foobarBackgroundImage";
-    [view.layer insertSublayer:imageLayer atIndex:0];
+    [view.layer insertSublayer:imageLayer atIndex:(unsigned)index];
     [view setNeedsDisplay:YES];
 }
 
 static void ApplyBackgroundImagesToAllViews(void) {
-    if (!Theme().useBackgroundImage) return;
-
     for (NSWindow *window in [NSApplication sharedApplication].windows) {
         NSString *className = NSStringFromClass([window class]);
         if ([className hasPrefix:@"NS"] || [className hasPrefix:@"_NS"]) continue;
@@ -215,7 +326,7 @@ static void HuntKillBlurs(NSWindow *window) {
 
     NSMutableArray *toRemove = [NSMutableArray array];
     for (NSView *subview in window.contentView.subviews) {
-        if ([subview isKindOfClass:NSClassFromString(@"NSVisualEffectView")]) {
+        if ([subview.identifier isEqualToString:@"foomiBlurView"]) {
             [toRemove addObject:subview];
         }
     }
@@ -259,23 +370,39 @@ static void ApplyBlurRadiusToVisualEffectView(NSVisualEffectView *blurView) {
 static void RecreateBlurView(NSWindow *window) {
     if (!window || !window.contentView) return;
 
-    HuntKillBlurs(window);
-
     ThemeStyle style = Theme().style;
-    if (style != ThemeStyleBlurred && style != ThemeStyleGlass) return;
+    if (style != ThemeStyleBlurred && style != ThemeStyleGlass) {
+        HuntKillBlurs(window);
+        return;
+    }
 
     if (@available(macOS 10.14, *)) {
         if (!blurViews) blurViews = [NSMutableDictionary dictionary];
 
-        NSVisualEffectView *blurView =
-            [[NSVisualEffectView alloc] initWithFrame:window.contentView.bounds];
-        blurView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        blurView.material = (style == ThemeStyleGlass)
-            ? NSVisualEffectMaterialUnderWindowBackground
+        NSVisualEffectMaterial material = (style == ThemeStyleGlass)
+            ? NSVisualEffectMaterialHUDWindow
             : NSVisualEffectMaterialSidebar;
+
+        NSVisualEffectView *blurView = blurViews[@(window.hash)];
+        if (blurView && blurView.superview == window.contentView) {
+            /* reuse the existing view so switching sliders does not flicker */
+            blurView.frame = window.contentView.bounds;
+            blurView.material = material;
+            ApplyBlurRadiusToVisualEffectView(blurView);
+            return;
+        }
+
+        HuntKillBlurs(window);
+
+        blurView = [[NSVisualEffectView alloc] initWithFrame:window.contentView.bounds];
+        blurView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        blurView.identifier = @"foomiBlurView";
+        blurView.material = material;
         blurView.blendingMode = NSVisualEffectBlendingModeBehindWindow;
         blurView.state = NSVisualEffectStateActive;
         blurView.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        blurView.wantsLayer = YES;
+        blurView.layer.name = @"foomiBlurLayer";
 
         ApplyBlurRadiusToVisualEffectView(blurView);
 
@@ -299,6 +426,11 @@ static void ApplyWindowStyle(NSWindow *window) {
 
     FoomiTheme *theme = Theme();
 
+    @try {
+        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    } @catch (id exception) {
+    }
+
     switch (theme.style) {
         case ThemeStyleOpaque:
             window.titlebarAppearsTransparent = NO;
@@ -320,7 +452,7 @@ static void ApplyWindowStyle(NSWindow *window) {
             window.titlebarAppearsTransparent = YES;
             window.opaque = NO;
             window.hasShadow = YES;
-            window.backgroundColor = [NSColor clearColor];
+            window.backgroundColor = theme.backgroundColor;
             break;
     }
 
@@ -344,10 +476,7 @@ void FoomiApplyTheme(void) {
 
     ForceRedrawAll();
     ApplyPlaylistColors();
-
-    if (theme.useBackgroundImage) {
-        ApplyBackgroundImagesToAllViews();
-    }
+    ApplyBackgroundImagesToAllViews();
 }
 
 /* ------------------------------------------------------------------------- */
@@ -397,8 +526,6 @@ static void FoobarDrawRect(id self, SEL _cmd, NSRect dirtyRect) {
             NSColor *drawColor = theme.backgroundColor;
             if (theme.style == ThemeStyleTranslucent || theme.style == ThemeStyleBlurred) {
                 drawColor = [theme.backgroundColor colorWithAlphaComponent:theme.opacity];
-            } else if (theme.style == ThemeStyleGlass) {
-                drawColor = [NSColor colorWithCalibratedWhite:0.1 alpha:0.1];
             }
 
             [drawColor setFill];
@@ -534,17 +661,22 @@ void FoomiStartPeriodicRefresh(void) {
 
             FoomiApplyFontToView(window.contentView);
 
-            if (theme.style == ThemeStyleBlurred) {
-                RecreateBlurView(window);
+            if (theme.style == ThemeStyleBlurred || theme.style == ThemeStyleGlass) {
+                NSVisualEffectView *blurView = blurViews[@(window.hash)];
+                if (!blurView || blurView.superview != window.contentView) {
+                    RecreateBlurView(window);
+                } else {
+                    blurView.material = (theme.style == ThemeStyleGlass)
+                        ? NSVisualEffectMaterialHUDWindow
+                        : NSVisualEffectMaterialSidebar;
+                    ApplyBlurRadiusToVisualEffectView(blurView);
+                }
             }
 
             [window.contentView setNeedsDisplay:YES];
         }
 
         ApplyPlaylistColors();
-
-        if (theme.useBackgroundImage) {
-            ApplyBackgroundImagesToAllViews();
-        }
+        ApplyBackgroundImagesToAllViews();
     }];
 }

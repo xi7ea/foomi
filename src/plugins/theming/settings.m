@@ -6,8 +6,8 @@
 
 #import "plugins/theming/settings.h"
 
+#import "core/app.h"
 #import "core/log.h"
-#import "core/plugin.h"
 #import "core/version.h"
 #import "lib/config.h"
 #import "lib/ui.h"
@@ -375,41 +375,8 @@ static NSArray<NSString *> *SystemFontNames(void) {
                          min:9.0 max:24.0 value:[FoomiTheme shared].fontSize
                       action:@selector(fontSizeChanged:)];
 
-    /* mods */
-    NSArray<NSDictionary<NSString *, NSString *> *> *plugins = FoomiRegisteredPlugins();
-    CGFloat modsHeight = 44 + MAX((CGFloat)plugins.count, 1) * 26 + 6;
-    card = [self addCardToView:content y:&y height:modsHeight];
-
-    NSTextField *modsTitle = FoomiSectionLabel(@"Mods");
-    modsTitle.frame = NSMakeRect(20, 14, 300, 14);
-    [card addSubview:modsTitle];
-
-    CGFloat modY = 38;
-    if (plugins.count == 0) {
-        NSTextField *empty = FoomiLabel(@"No mods loaded", 12, NSFontWeightRegular,
-                                        [NSColor secondaryLabelColor]);
-        empty.frame = NSMakeRect(20, modY, card.frame.size.width - 40, 18);
-        [card addSubview:empty];
-    } else {
-        for (NSDictionary<NSString *, NSString *> *plugin in plugins) {
-            NSTextField *name = FoomiLabel(plugin[@"name"], 13,
-                                           NSFontWeightSemibold, [NSColor labelColor]);
-            name.frame = NSMakeRect(20, modY, 300, 18);
-            [card addSubview:name];
-
-            NSTextField *status = FoomiLabel(
-                [NSString stringWithFormat:@"v%@ · Built-in", plugin[@"version"]],
-                11, NSFontWeightRegular, [NSColor secondaryLabelColor]);
-            status.alignment = NSTextAlignmentRight;
-            status.frame = NSMakeRect(card.frame.size.width - 20 - 200, modY + 1, 200, 16);
-            [card addSubview:status];
-
-            modY += 26;
-        }
-    }
-
     /* config */
-    card = [self addCardToView:content y:&y height:110];
+    card = [self addCardToView:content y:&y height:146];
 
     NSTextField *configTitle = FoomiSectionLabel(@"Config");
     configTitle.frame = NSMakeRect(20, 14, 300, 14);
@@ -423,10 +390,14 @@ static NSArray<NSString *> *SystemFontNames(void) {
     exportButton.frame = NSMakeRect(172, 42, 140, 30);
     [card addSubview:exportButton];
 
-    NSTextField *configNote = FoomiLabel(@"Stored at ~/.config/foomi/theme.conf",
-                                         11, NSFontWeightRegular,
-                                         [NSColor tertiaryLabelColor]);
-    configNote.frame = NSMakeRect(20, 82, card.frame.size.width - 40, 16);
+    NSButton *reloadAppButton = FoomiButton(@"Reload App", self, @selector(reloadApp:));
+    reloadAppButton.frame = NSMakeRect(324, 42, 140, 30);
+    [card addSubview:reloadAppButton];
+
+    NSTextField *configNote = FoomiLabel(
+        @"Stored at ~/.config/foomi/theme.conf · Reload App restarts foobar2000",
+        11, NSFontWeightRegular, [NSColor tertiaryLabelColor]);
+    configNote.frame = NSMakeRect(20, 86, card.frame.size.width - 40, 16);
     [card addSubview:configNote];
 
     /* footer */
@@ -492,6 +463,10 @@ static NSArray<NSString *> *SystemFontNames(void) {
 }
 
 #pragma mark - actions
+
+- (void)reloadApp:(id)sender {
+    FoomiReloadApplication();
+}
 
 - (void)styleChanged:(id)sender {
     FoomiTheme *theme = [FoomiTheme shared];

@@ -56,7 +56,7 @@ NSTextField *FoomiSectionLabel(NSString *text) {
 
     NSTextField *label = [NSTextField labelWithString:@""];
     label.attributedStringValue =
-        [[NSAttributedString alloc] initWithString:(text ?: @"").uppercaseString
+        [[NSAttributedString alloc] initWithString:(text ?: @"")
                                         attributes:attributes];
     return label;
 }

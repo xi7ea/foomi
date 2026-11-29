@@ -85,8 +85,15 @@ static NSColor *ColorFromString(NSString *string) {
     NSColor *primary = [self resolvedPrimaryColor];
 
     if (self.style == ThemeStyleGlass) {
-        _backgroundColor = [NSColor colorWithCalibratedWhite:0.1 alpha:0.1];
-        _resolvedPlaylistBackgroundColor = [NSColor colorWithCalibratedWhite:0.1 alpha:0.1];
+        /* a strong dark tint keeps text readable over whatever is behind */
+        _backgroundColor = [NSColor colorWithCalibratedWhite:0.06 alpha:0.82];
+        _resolvedPlaylistBackgroundColor = [NSColor colorWithCalibratedWhite:0.06 alpha:0.88];
+    } else if (self.style == ThemeStyleOpaque) {
+        /* opaque means opaque: section transparency is a translucent-only nicety */
+        _backgroundColor = primary;
+        _resolvedPlaylistBackgroundColor = (self.useCustomPlaylist && self.playlistColor)
+            ? [self.playlistColor colorWithAlphaComponent:1.0]
+            : primary;
     } else {
         _backgroundColor = primary;
 
@@ -159,12 +166,15 @@ static NSColor *ColorFromString(NSString *string) {
         self.fontColor = nil;
     }
 
-    if (conf[@"backgroundImagePath"].length) {
-        self.backgroundImagePath = conf[@"backgroundImagePath"];
-        self.useBackgroundImage = YES;
+    self.backgroundImagePath = conf[@"backgroundImagePath"].length
+        ? conf[@"backgroundImagePath"]
+        : nil;
+    if (conf[@"useBackgroundImage"]) {
+        self.useBackgroundImage = [conf[@"useBackgroundImage"] boolValue] &&
+                                  self.backgroundImagePath != nil;
     } else {
-        self.backgroundImagePath = nil;
-        self.useBackgroundImage = [conf[@"useBackgroundImage"] boolValue];
+        /* older configs only stored the path */
+        self.useBackgroundImage = self.backgroundImagePath != nil;
     }
     if (conf[@"backgroundImageOpacity"]) {
         self.backgroundImageOpacity = [conf[@"backgroundImageOpacity"] doubleValue];

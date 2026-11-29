@@ -8,6 +8,7 @@
 
 #import <AppKit/AppKit.h>
 
+#import "core/app.h"
 #import "core/log.h"
 #import "core/plugin.h"
 #import "core/version.h"
@@ -74,31 +75,25 @@ static NSAttributedString *SectionTitle(NSString *title) {
         NSForegroundColorAttributeName: [NSColor tertiaryLabelColor],
         NSKernAttributeName: @1.0,
     };
-    return [[NSAttributedString alloc] initWithString:title.uppercaseString
+    return [[NSAttributedString alloc] initWithString:title
                                            attributes:attributes];
 }
 
 @interface FoomiMenuTarget : NSObject
 - (void)showAbout:(id)sender;
 - (void)reloadMods:(id)sender;
+- (void)reloadApp:(id)sender;
 @end
 
 @implementation FoomiMenuTarget
 
 - (void)showAbout:(id)sender {
-    NSMutableString *plugins = [NSMutableString string];
-    for (NSDictionary<NSString *, NSString *> *plugin in FoomiRegisteredPlugins()) {
-        [plugins appendFormat:@"   • %@ %@\n", plugin[@"name"], plugin[@"version"]];
-    }
-    if (plugins.length == 0) [plugins appendString:@"   • none\n"];
-
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = @FOOMI_DISPLAY_NAME;
     alert.informativeText = [NSString stringWithFormat:
         @"A mod for foobar2000 built around customization and control.\n\n"
-         "Version %s\n\n"
-         "Built-in mods:\n%@",
-        FOOMI_VERSION, plugins];
+         "Version %s",
+        FOOMI_VERSION];
     [alert addButtonWithTitle:@"Close"];
     [alert runModal];
 }
@@ -107,7 +102,42 @@ static NSAttributedString *SectionTitle(NSString *title) {
     FoomiReloadPlugins();
 }
 
+- (void)reloadApp:(id)sender {
+    FoomiReloadApplication();
+}
+
 @end
+
+static NSMenuItem *BuildPluginsMenuItem(void) {
+    NSMenuItem *pluginsItem = [[NSMenuItem alloc] initWithTitle:@"Plugins"
+                                                        action:nil
+                                                 keyEquivalent:@""];
+    NSMenu *pluginsMenu = [[NSMenu alloc] initWithTitle:@"Plugins"];
+    pluginsMenu.autoenablesItems = NO;
+
+    NSArray<NSDictionary<NSString *, NSString *> *> *plugins = FoomiRegisteredPlugins();
+    if (plugins.count == 0) {
+        NSMenuItem *empty = [[NSMenuItem alloc] initWithTitle:@"No plugins loaded"
+                                                      action:nil
+                                               keyEquivalent:@""];
+        empty.enabled = NO;
+        [pluginsMenu addItem:empty];
+    } else {
+        for (NSDictionary<NSString *, NSString *> *plugin in plugins) {
+            NSString *title = [NSString stringWithFormat:@"%@  %@",
+                               plugin[@"name"], plugin[@"version"]];
+            NSMenuItem *entry = [[NSMenuItem alloc] initWithTitle:title
+                                                          action:nil
+                                                   keyEquivalent:@""];
+            entry.enabled = NO;
+            [pluginsMenu addItem:entry];
+        }
+    }
+
+    pluginsItem.submenu = pluginsMenu;
+    pluginsItem.representedObject = @"foomi";
+    return pluginsItem;
+}
 
 static NSMenuItem *FindModsMenuItem(NSMenu *mainMenu) {
     for (NSMenuItem *item in mainMenu.itemArray) {
@@ -140,6 +170,12 @@ void FoomiBuildModsMenu(void) {
                 [modsMenu removeItem:item];
             }
         }
+
+        [modsMenu addItem:BuildPluginsMenuItem()];
+
+        NSMenuItem *topSeparator = [NSMenuItem separatorItem];
+        topSeparator.representedObject = @"foomi";
+        [modsMenu addItem:topSeparator];
 
         for (FoomiMenuEntry *entry in gEntries) {
             NSMenuItem *item = nil;
@@ -186,6 +222,13 @@ void FoomiBuildModsMenu(void) {
         reload.target = menuTarget;
         reload.representedObject = @"foomi";
         [modsMenu addItem:reload];
+
+        NSMenuItem *reloadApp = [[NSMenuItem alloc] initWithTitle:@"Reload App"
+                                                          action:@selector(reloadApp:)
+                                                   keyEquivalent:@""];
+        reloadApp.target = menuTarget;
+        reloadApp.representedObject = @"foomi";
+        [modsMenu addItem:reloadApp];
 
         NSMenuItem *about = [[NSMenuItem alloc] initWithTitle:@"About foomi"
                                                       action:@selector(showAbout:)
