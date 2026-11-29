@@ -1,6 +1,7 @@
 CC = clang
-CFLAGS = -mmacosx-version-min=10.14 -framework QuartzCore -framework Foundation -framework AppKit -dynamiclib -fobjc-arc -O2
-SOURCES = lib/foomi.m lib/uielem.m
+CFLAGS = -mmacosx-version-min=10.14 -framework QuartzCore -framework Foundation -framework AppKit -framework CoreText -dynamiclib -fobjc-arc -O2 -Isrc
+SOURCES := $(shell find src -name '*.m')
+HEADERS := $(shell find src -name '*.h')
 
 FOOBAR_APP_PATH ?= /Applications/foobar2000.app
 ARCH := $(shell uname -m)
@@ -26,9 +27,9 @@ probe_fb2k_path:
 		exit 1; \
 	fi
 
-$(TARGET): $(SOURCES)
+$(TARGET): $(SOURCES) $(HEADERS)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(ARCH_SUFFIX) -o $@ $^
+	$(CC) $(CFLAGS) $(ARCH_SUFFIX) -o $@ $(SOURCES)
 	@echo "success: $(TARGET) ($(ARCH))"
 
 clean:

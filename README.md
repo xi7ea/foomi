@@ -24,7 +24,21 @@ This script will fully install foomi (feel free to check the script beforehand)
 
 You can then run fb2k with foomi using ```make run``` or by permanently installing the library (see below)
 
-To interact with foomi, use the **Mods** menu bar item (if you don't see it, unfocus the fb2k window and then focus again, or press on any other menu bar item. It will now pop up)
+To interact with foomi, use the **Mods** menu bar item (if you don't see it, unfocus the fb2k window and then focus again, or press on any other menu bar item. It will now pop up). **Open Menu** opens the foomi dashboard, **UI Elements** opens the icon manager, and **Reload Mods** re-applies everything without restarting.
+
+# Project layout
+```
+src/core              boot sequence, plugin registry, Mods menu
+src/lib               shared config + UI helpers
+src/plugins           built-in mods
+  theming/            window styling, colors, fonts, background
+  ui_elements/        replacement interface icons
+```
+
+Plugins are registered in `src/plugins/plugins.m`. A plugin is a `FoomiPlugin`
+descriptor with `load` (register menu items), `activate` (install hooks once
+fb2k's UI is ready) and `reload` (re-apply) callbacks. New integrated mods,
+such as `src/plugins/discord-rpc`, can be dropped in next to the existing ones.
 
 
 ## Installing
