@@ -33,7 +33,7 @@ $(TARGET): $(SOURCES) $(HEADERS)
 	@echo "success: $(TARGET) ($(ARCH))"
 
 clean:
-	rm -f $(TARGET)
+	rm -rf out
 
 run: probe_fb2k_path $(TARGET)
 	DYLD_INSERT_LIBRARIES=./$(TARGET) \
