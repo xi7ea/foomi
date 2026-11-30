@@ -8,8 +8,10 @@
 
 #import "plugins/theming/register.h"
 #import "plugins/ui_elements/register.h"
+#import "plugins/discord_rpc/register.h"
 
 void FoomiLoadPlugins(void) {
     FoomiThemingRegister();
     FoomiUIElementsRegister();
+    FoomiDiscordRegister();
 }
