@@ -9,6 +9,9 @@
 
 #import <AppKit/AppKit.h>
 
+/* mark the theming plugin as loaded; theme changes are ignored until then */
+void FoomiSetThemingActive(BOOL active);
+
 /* re-derive colors and push the theme onto every foobar2000 window */
 void FoomiApplyTheme(void);
 

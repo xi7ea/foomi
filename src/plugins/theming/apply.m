@@ -14,9 +14,14 @@
 #import "plugins/theming/theme.h"
 
 static NSMutableDictionary *blurViews = nil;
+static BOOL gThemingActive = NO;
 
 static FoomiTheme *Theme(void) {
     return [FoomiTheme shared];
+}
+
+void FoomiSetThemingActive(BOOL active) {
+    gThemingActive = active;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -464,6 +469,8 @@ static void ApplyWindowStyle(NSWindow *window) {
 }
 
 void FoomiApplyTheme(void) {
+    if (!gThemingActive) return;
+
     FoomiTheme *theme = Theme();
     [theme updateDerivedColors];
 
