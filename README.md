@@ -14,6 +14,7 @@ Provides the following:
     - Transparency/image/blur
 - Font Customization
     - Custom fonts, size, color
+- Discord Rich Presence integration
 
 For layouts, use fb2k's layout feature. \
 **foomi does not provide compatibility with .fth/.fcl files.**
@@ -43,7 +44,12 @@ src/plugins           built-in mods
 Plugins are registered in `src/plugins/plugins.m`. A plugin is a `FoomiPlugin`
 descriptor with `load` (register menu items), `activate` (install hooks once
 fb2k's UI is ready) and `reload` (re-apply) callbacks. New integrated mods,
-such as `src/plugins/discord-rpc`, can be dropped in next to the existing ones.
+such as `src/plugins/discord_rpc`, can be dropped in next to the existing ones.
+
+The **Plugins** card on the dashboard (also under **Mods ▸ Plugins ▸ Manage
+Plugins…**) lists every registered plugin and lets you turn it on or off.
+Choices are saved to `~/.config/foomi/plugins.conf` and take effect the next
+time foomi is reloaded.
 
 
 ## Installing

@@ -9,6 +9,7 @@
 #import "core/app.h"
 #import "core/log.h"
 #import "core/logo.h"
+#import "core/plugin.h"
 #import "core/version.h"
 #import "lib/config.h"
 #import "lib/ui.h"
@@ -60,6 +61,9 @@ static void FoomiApplyDisplayFontFamily(NSView *view, NSString *family) {
                   resetTitle:(NSString *)resetTitle
                  resetAction:(SEL)resetAction;
 - (void)updateUI;
+- (void)showPluginsView;
+- (void)showDashboard;
+- (void)updatePluginsSummary;
 @end
 
 @implementation FoomiSettingsController {
@@ -86,6 +90,10 @@ static void FoomiApplyDisplayFontFamily(NSView *view, NSString *family) {
     NSTextField *_fontFileLabel;
     NSTextField *_bgFileLabel;
     NSPopUpButton *_fontDropdown;
+
+    NSView *_dashboardContent;
+    NSTextField *_pluginsSummary;
+    NSMutableArray<NSString *> *_pluginViewIdentifiers;
 }
 
 + (instancetype)shared {
@@ -100,6 +108,24 @@ static void FoomiApplyDisplayFontFamily(NSView *view, NSString *family) {
 #pragma mark - window
 
 - (void)open:(id)sender {
+    /* the dashboard stays usable even when the theming plugin is disabled */
+    [[FoomiTheme shared] load];
+
+    if (!_window) {
+        [self buildWindow];
+    }
+
+    [self showDashboard];
+
+    if (!_window.isVisible) {
+        [_window center];
+    }
+
+    [_window makeKeyAndOrderFront:nil];
+    [self updateUI];
+}
+
+- (void)openPlugins:(id)sender {
     if (!_window) {
         [self buildWindow];
     }
@@ -109,7 +135,7 @@ static void FoomiApplyDisplayFontFamily(NSView *view, NSString *family) {
     }
 
     [_window makeKeyAndOrderFront:nil];
-    [self updateUI];
+    [self showPluginsView];
 }
 
 - (void)refreshAppearance:(id)sender {
@@ -270,6 +296,37 @@ title.autoresizingMask = NSViewWidthSizable;
 [content addSubview:title];
 y += 36;
 
+    _dashboardContent = content;
+
+    /* plugins */
+    FoomiCardView *pluginsCard = [self addCardToView:content y:&y height:76];
+
+    NSTextField *pluginsTitle = FoomiLabel(@"Plugins", 15, NSFontWeightSemibold,
+                                           [NSColor labelColor]);
+    pluginsTitle.frame = NSMakeRect(20, 14, 300, 20);
+    [pluginsCard addSubview:pluginsTitle];
+
+    _pluginsSummary = FoomiLabel(@"", 12, NSFontWeightRegular,
+                                 [NSColor secondaryLabelColor]);
+    _pluginsSummary.frame = NSMakeRect(20, 38, pluginsCard.frame.size.width - 92, 18);
+    [pluginsCard addSubview:_pluginsSummary];
+    [self updatePluginsSummary];
+
+    NSTextField *chevron = FoomiLabel(@"›", 24, NSFontWeightRegular,
+                                      [NSColor tertiaryLabelColor]);
+    chevron.frame = NSMakeRect(pluginsCard.frame.size.width - 44, 20, 22, 30);
+    chevron.alignment = NSTextAlignmentRight;
+    [pluginsCard addSubview:chevron];
+
+    NSButton *pluginsHit = [[NSButton alloc] initWithFrame:pluginsCard.bounds];
+    pluginsHit.title = @"";
+    pluginsHit.bordered = NO;
+    pluginsHit.transparent = YES;
+    pluginsHit.refusesFirstResponder = YES;
+    pluginsHit.target = self;
+    pluginsHit.action = @selector(openPlugins:);
+    pluginsHit.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [pluginsCard addSubview:pluginsHit];
 
     /* appearance */
     FoomiCardView *card = [self addCardToView:content y:&y height:290];
@@ -418,13 +475,130 @@ y += 36;
 
     /* footer */
     NSTextField *footer = FoomiLabel(
-        [NSString stringWithFormat:@"foomi %s · mods for foobar2000", FOOMI_VERSION],
+        [NSString stringWithFormat:@"foomi %s", FOOMI_VERSION],
         11, NSFontWeightRegular, [NSColor tertiaryLabelColor]);
     footer.alignment = NSTextAlignmentCenter;
     footer.frame = NSMakeRect(0, y + 4, content.frame.size.width, 18);
     [content addSubview:footer];
 
     content.frame = NSMakeRect(0, 0, content.frame.size.width, y + 36);
+}
+
+#pragma mark - plugins view
+
+- (void)updatePluginsSummary {
+    if (!_pluginsSummary) return;
+
+    NSArray<NSDictionary<NSString *, NSString *> *> *plugins = FoomiRegisteredPlugins();
+    NSUInteger enabled = 0;
+    for (NSDictionary<NSString *, NSString *> *plugin in plugins) {
+        if ([plugin[@"enabled"] boolValue]) enabled++;
+    }
+
+    _pluginsSummary.stringValue = [NSString stringWithFormat:
+        @"%lu of %lu enabled", (unsigned long)enabled, (unsigned long)plugins.count];
+}
+
+- (void)showDashboard {
+    if (!_scrollView || !_dashboardContent) return;
+
+    _scrollView.documentView = _dashboardContent;
+    [_scrollView.contentView scrollToPoint:NSZeroPoint];
+    [_scrollView reflectScrolledClipView:_scrollView.contentView];
+    [self updatePluginsSummary];
+}
+
+- (void)showPluginsView {
+    if (!_scrollView) return;
+
+    CGFloat width = _scrollView.contentSize.width;
+    FoomiFlippedView *view = [[FoomiFlippedView alloc]
+        initWithFrame:NSMakeRect(0, 0, width, 100)];
+    view.autoresizingMask = NSViewWidthSizable;
+
+    CGFloat y = 28;
+
+    NSButton *back = FoomiButton(@"‹ Back", self, @selector(backToDashboard:));
+    back.frame = NSMakeRect(28, y, 88, 36);
+    [view addSubview:back];
+
+    NSTextField *title = FoomiLabel(@"Plugins", 22, NSFontWeightSemibold,
+                                    [NSColor labelColor]);
+    title.frame = NSMakeRect(28, y + 46, width - 56, 28);
+    title.autoresizingMask = NSViewWidthSizable;
+    [view addSubview:title];
+
+    NSTextField *subtitle = FoomiLabel(
+        @"Turn built-in mods on or off. Changes apply after reloading foomi.",
+        12, NSFontWeightRegular, [NSColor secondaryLabelColor]);
+    subtitle.frame = NSMakeRect(28, y + 76, width - 56, 18);
+    subtitle.autoresizingMask = NSViewWidthSizable;
+    [view addSubview:subtitle];
+
+    y += 118;
+
+    _pluginViewIdentifiers = [NSMutableArray array];
+    NSArray<NSDictionary<NSString *, NSString *> *> *plugins = FoomiRegisteredPlugins();
+
+    for (NSDictionary<NSString *, NSString *> *plugin in plugins) {
+        NSString *identifier = plugin[@"identifier"];
+        [_pluginViewIdentifiers addObject:identifier];
+
+        CGFloat cardWidth = width - 56;
+        FoomiCardView *card = [[FoomiCardView alloc]
+            initWithFrame:NSMakeRect(28, y, cardWidth, 64)];
+
+        NSTextField *name = FoomiLabel(plugin[@"name"], 14, NSFontWeightMedium,
+                                       [NSColor labelColor]);
+        name.frame = NSMakeRect(20, 12, cardWidth - 110, 18);
+        [card addSubview:name];
+
+        NSTextField *meta = FoomiLabel(
+            [NSString stringWithFormat:@"%@ · v%@", identifier, plugin[@"version"]],
+            11, NSFontWeightRegular, [NSColor secondaryLabelColor]);
+        meta.frame = NSMakeRect(20, 34, cardWidth - 110, 16);
+        meta.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        [card addSubview:meta];
+
+        FoomiSwitch *toggle = FoomiSwitchWithValue(
+            [plugin[@"enabled"] boolValue], self, @selector(pluginToggleChanged:));
+        toggle.frame = NSMakeRect(cardWidth - 64, 20, 44, 26);
+        toggle.tag = (NSInteger)_pluginViewIdentifiers.count - 1;
+        toggle.toolTip = [NSString stringWithFormat:@"Enable %@", plugin[@"name"]];
+        [card addSubview:toggle];
+
+        [view addSubview:card];
+        y += 64 + 10;
+    }
+
+    NSTextField *note = FoomiLabel(
+        @"foomi will not apply these changes until it is reloaded.",
+        11, NSFontWeightRegular, [NSColor tertiaryLabelColor]);
+    note.frame = NSMakeRect(28, y + 6, width - 56, 16);
+    [view addSubview:note];
+
+    NSButton *reload = FoomiButton(@"Reload App", self, @selector(reloadApp:));
+    reload.frame = NSMakeRect(28, y + 28, 130, 38);
+    [view addSubview:reload];
+
+    view.frame = NSMakeRect(0, 0, width, y + 80);
+
+    _scrollView.documentView = view;
+    [_scrollView.contentView scrollToPoint:NSZeroPoint];
+    [_scrollView reflectScrolledClipView:_scrollView.contentView];
+}
+
+- (void)backToDashboard:(id)sender {
+    [self showDashboard];
+}
+
+- (void)pluginToggleChanged:(FoomiSwitch *)sender {
+    NSInteger index = sender.tag;
+    if (index < 0 || index >= (NSInteger)_pluginViewIdentifiers.count) return;
+
+    NSString *identifier = _pluginViewIdentifiers[(NSUInteger)index];
+    FoomiSetPluginEnabled(identifier, sender.isOn);
+    [self updatePluginsSummary];
 }
 
 #pragma mark - state
@@ -476,7 +650,8 @@ y += 36;
         NSInteger index = [_fontDropdown indexOfItemWithTitle:theme.fontName];
         if (index != -1) [_fontDropdown selectItemAtIndex:index];
     }
-    
+
+    [self updatePluginsSummary];
     [self applyCurrentFontFamily];
 }
 

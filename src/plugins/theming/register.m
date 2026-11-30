@@ -6,17 +6,12 @@
 
 #import "plugins/theming/register.h"
 
-#import "core/menu.h"
 #import "core/plugin.h"
 #import "plugins/theming/apply.h"
-#import "plugins/theming/settings.h"
 #import "plugins/theming/theme.h"
 
 static void ThemingLoad(void) {
     [[FoomiTheme shared] load];
-    FoomiMenuAddItem(@"Open Menu", @",",
-                     NSEventModifierFlagCommand | NSEventModifierFlagOption,
-                     [FoomiSettingsController shared], @selector(open:));
 }
 
 static void ThemingActivate(void) {

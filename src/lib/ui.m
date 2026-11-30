@@ -152,6 +152,83 @@
 
 @end
 
+@interface FoomiSwitch () {
+    BOOL _hovered;
+}
+@end
+
+@implementation FoomiSwitch
+
+- (BOOL)isFlipped { return YES; }
+
+- (BOOL)acceptsFirstResponder { return NO; }
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    for (NSTrackingArea *area in self.trackingAreas) {
+        [self removeTrackingArea:area];
+    }
+    NSTrackingAreaOptions opts = NSTrackingMouseEnteredAndExited |
+                                 NSTrackingActiveInKeyWindow |
+                                 NSTrackingInVisibleRect;
+    [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                       options:opts
+                                                         owner:self
+                                                      userInfo:nil]];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    _hovered = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    _hovered = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    self.on = !self.isOn;
+    [self setNeedsDisplay:YES];
+    [NSApp sendAction:self.action to:self.target from:self];
+}
+
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)accessibilityRole { return NSAccessibilityCheckBoxRole; }
+- (NSString *)accessibilityLabel { return self.toolTip ?: @"Toggle"; }
+- (id)accessibilityValue { return @(self.isOn ? 1 : 0); }
+
+- (BOOL)accessibilityPerformPress {
+    self.on = !self.isOn;
+    [self setNeedsDisplay:YES];
+    [NSApp sendAction:self.action to:self.target from:self];
+    return YES;
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    CGFloat w = self.bounds.size.width;
+    CGFloat h = self.bounds.size.height;
+    CGFloat pillH = MIN(h, 24.0);
+    NSRect pill = NSMakeRect(0, (h - pillH) / 2.0, w, pillH);
+
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:pill
+                                                         xRadius:pillH / 2.0
+                                                         yRadius:pillH / 2.0];
+
+    NSColor *offFill = [NSColor colorWithWhite:1.0 alpha:_hovered ? 0.20 : 0.14];
+    NSColor *onFill = [NSColor controlAccentColor];
+    [(self.isOn ? onFill : offFill) setFill];
+    [path fill];
+
+    CGFloat knob = pillH - 4.0;
+    CGFloat x = self.isOn ? NSMaxX(pill) - knob - 2.0 : NSMinX(pill) + 2.0;
+    NSRect knobRect = NSMakeRect(x, pill.origin.y + 2.0, knob, knob);
+    [[NSColor whiteColor] setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:knobRect] fill];
+}
+
+@end
+
 #pragma mark - views
 
 @implementation FoomiFlippedView
@@ -244,6 +321,14 @@ NSSlider *FoomiSliderWithValue(double value, double min, double max,
     slider.fillInset = 2.0;
     slider.knobSize = 24.0;
     return slider;
+}
+
+FoomiSwitch *FoomiSwitchWithValue(BOOL on, id target, SEL action) {
+    FoomiSwitch *toggle = [[FoomiSwitch alloc] initWithFrame:NSZeroRect];
+    toggle.on = on;
+    toggle.target = target;
+    toggle.action = action;
+    return toggle;
 }
 
 NSBox *FoomiSeparator(void) {

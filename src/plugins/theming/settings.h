@@ -12,6 +12,7 @@
 @interface FoomiSettingsController : NSObject
 + (instancetype)shared;
 - (void)open:(id)sender;
+- (void)openPlugins:(id)sender;
 - (void)refreshAppearance:(id)sender;
 @end
 

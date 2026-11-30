@@ -30,7 +30,12 @@ void FoomiRegisterPlugin(const FoomiPlugin *plugin);
 void FoomiActivatePlugins(void);
 void FoomiReloadPlugins(void);
 
-/* metadata for the currently registered plugins */
+/* metadata for the currently registered plugins. Each dictionary contains
+ * identifier, name, version and enabled (as "1" or "0"). */
 NSArray<NSDictionary<NSString *, NSString *> *> *FoomiRegisteredPlugins(void);
+
+/* persisted in ~/.config/foomi/plugins.conf; disabled plugins never load. */
+BOOL FoomiPluginIsEnabled(NSString *identifier);
+BOOL FoomiSetPluginEnabled(NSString *identifier, BOOL enabled);
 
 #endif /* foomi_plugin_h */

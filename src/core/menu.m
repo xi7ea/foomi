@@ -13,6 +13,7 @@
 #import "core/logo.h"
 #import "core/plugin.h"
 #import "core/version.h"
+#import "plugins/theming/settings.h"
 
 typedef NS_ENUM(NSInteger, FoomiMenuEntryKind) {
     FoomiMenuEntryKindItem = 0,
@@ -244,8 +245,10 @@ static NSMenuItem *BuildPluginsMenuItem(void) {
         [pluginsMenu addItem:empty];
     } else {
         for (NSDictionary<NSString *, NSString *> *plugin in plugins) {
-            NSString *title = [NSString stringWithFormat:@"%@  %@",
-                               plugin[@"name"], plugin[@"version"]];
+            BOOL enabled = [plugin[@"enabled"] boolValue];
+            NSString *title = [NSString stringWithFormat:@"%@  %@%@",
+                               plugin[@"name"], plugin[@"version"],
+                               enabled ? @"" : @"  (disabled)"];
             NSMenuItem *entry = [[NSMenuItem alloc] initWithTitle:title
                                                           action:nil
                                                    keyEquivalent:@""];
@@ -253,6 +256,14 @@ static NSMenuItem *BuildPluginsMenuItem(void) {
             [pluginsMenu addItem:entry];
         }
     }
+
+    [pluginsMenu addItem:[NSMenuItem separatorItem]];
+
+    NSMenuItem *manage = [[NSMenuItem alloc] initWithTitle:@"Manage Plugins…"
+                                                   action:@selector(openPlugins:)
+                                            keyEquivalent:@""];
+    manage.target = [FoomiSettingsController shared];
+    [pluginsMenu addItem:manage];
 
     pluginsItem.submenu = pluginsMenu;
     pluginsItem.representedObject = @"foomi";
@@ -296,6 +307,16 @@ void FoomiBuildModsMenu(void) {
         NSMenuItem *topSeparator = [NSMenuItem separatorItem];
         topSeparator.representedObject = @"foomi";
         [modsMenu addItem:topSeparator];
+
+        /* the dashboard belongs to foomi itself, not to an optional plugin */
+        NSMenuItem *openMenu = [[NSMenuItem alloc] initWithTitle:@"Open Menu"
+                                                         action:@selector(open:)
+                                                  keyEquivalent:@","];
+        openMenu.keyEquivalentModifierMask =
+            NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        openMenu.target = [FoomiSettingsController shared];
+        openMenu.representedObject = @"foomi";
+        [modsMenu addItem:openMenu];
 
         for (FoomiMenuEntry *entry in gEntries) {
             NSMenuItem *item = nil;

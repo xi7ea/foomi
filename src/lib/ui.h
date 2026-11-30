@@ -17,6 +17,13 @@
 @interface FoomiCardView : FoomiFlippedView
 @end
 
+/* compact on/off switch that matches the rest of the custom controls */
+@interface FoomiSwitch : NSControl
+@property (nonatomic, assign, getter=isOn) BOOL on;
+@end
+
+FoomiSwitch *FoomiSwitchWithValue(BOOL on, id target, SEL action);
+
 NSVisualEffectView *FoomiBackgroundView(NSRect frame);
 
 NSTextField *FoomiLabel(NSString *text, CGFloat size, NSFontWeight weight, NSColor *color);
